@@ -1,0 +1,22 @@
+{
+  "active_log_values": [
+    "Y",
+    "O"
+  ],
+  "active_status_values": [
+    "Enabled"
+  ],
+  "date_order": "dmy",
+  "small_source_max": 2,
+  "large_usecase_threshold": 50,
+  "blank_company_values": [
+    "",
+    "-",
+    "n/a",
+    "na",
+    "none",
+    "null",
+    "#n/a"
+  ],
+  "column_aliases": {}
+}

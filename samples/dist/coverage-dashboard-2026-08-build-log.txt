@@ -1,0 +1,16 @@
+build_dashboard.py 1.3.0, period 2026-08
+reading data from samples/data
+Splunk Inventory Main.csv: 2,120 rows, 495 company sourcetypes
+log_source_master.csv: 12,720 rows -> 10,271 active devices (dropped: 1,933 not active (csoc_get_log), 349 company has no log sources, 143 onboarded after the period, 24 blank or unmapped company)
+decommissioned devices (csoc_get_log T): 702 listed on the Assets pages, 44 offboarded in August (Offboard date)
+89 decommissioned devices have no usable Offboard date (blank, unreadable, after August 2026 or before the Onboarded date): listed as Decom, not counted in any month
+use cases: off (use_cases: false in settings.json); Usecase_inventory is not read and the use case parts of the dashboard are left out
+lines of defense (Category): 12: Active Directory, Cloud Tenant, Database, EDR, Email Gateway, Firewall, Linux Server, Proxy, Router, Switch, WAF, Windows Server
+company names: anonymised to codes (anonymise_companies: true)
+UF / Non-UF (Channel): 3,414 UF, 6,857 Non-UF
+August: 642 onboarded (still active), 44 offboarded; active at the end of July 9,673, of August 10,271
+dashboard size 492 KB
+month-over-month check: no summary for 2026-07 at samples/dist/coverage-dashboard-2026-07-summary.json (skipped)
+wrote samples/dist/coverage-dashboard-2026-08.html
+wrote samples/dist/coverage-dashboard-2026-08-build-log.txt
+WARNING: devices dropped for companies with no log sources: C25, C36

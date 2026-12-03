@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="template-hash" content="__TEMPLATE_HASH__">
+<title>Group security coverage</title>
+<meta name="description" content="Devices sending logs to the CSOC across the group, by company, with the month's onboarded and offboarded devices.">
+<!-- Template shell. build_dashboard.py inlines styles.css and app.js below and
+     replaces the data placeholder, so the built dashboard is one file. -->
+<style>
+/*__STYLES__*/
+</style>
+</head>
+<body>
+<div id="app" class="page" aria-live="polite"></div>
+<noscript><p style="padding:24px">Open this dashboard in a desktop browser with JavaScript turned on.</p></noscript>
+<script id="dashboard-data" type="application/json">__DASHBOARD_DATA__</script>
+<script>
+// Shown only when this template is opened directly instead of a built dashboard.
+if (document.getElementById('dashboard-data').textContent.indexOf('__DASHBOARD' + '_DATA__') === 0) {
+  document.getElementById('app').innerHTML = '<div style="max-width:640px;margin:64px auto;padding:24px;font-size:15px;' +
+    'border-radius:12px;background:var(--color-surface);box-shadow:var(--edge)">This is the dashboard template, so there is no data to show. ' +
+    'Run <code>python3 build_dashboard.py</code> and open the file it writes in <code>dist/</code>.</div>';
+}
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>

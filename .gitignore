@@ -1,0 +1,12 @@
+# Real data: never in this repository
+/config/
+/data/
+/dist/
+
+# Made by tools
+__pycache__/
+*.pyc
+node_modules/
+.hallmark/
+.taste-skill/
+.DS_Store

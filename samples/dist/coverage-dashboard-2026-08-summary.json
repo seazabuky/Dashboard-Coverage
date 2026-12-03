@@ -1,0 +1,202 @@
+{
+  "period": "2026-08",
+  "built": "2026-12-03",
+  "group": {
+    "companies": 38,
+    "devices": 10271,
+    "usecases": null,
+    "lines": 12
+  },
+  "companies": {
+    "C01": {
+      "devices": 463,
+      "usecases": null,
+      "lines": 12
+    },
+    "C02": {
+      "devices": 263,
+      "usecases": null,
+      "lines": 12
+    },
+    "C03": {
+      "devices": 980,
+      "usecases": null,
+      "lines": 12
+    },
+    "C04": {
+      "devices": 301,
+      "usecases": null,
+      "lines": 12
+    },
+    "C05": {
+      "devices": 59,
+      "usecases": null,
+      "lines": 10
+    },
+    "C06": {
+      "devices": 187,
+      "usecases": null,
+      "lines": 12
+    },
+    "C07": {
+      "devices": 261,
+      "usecases": null,
+      "lines": 12
+    },
+    "C08": {
+      "devices": 211,
+      "usecases": null,
+      "lines": 12
+    },
+    "C09": {
+      "devices": 72,
+      "usecases": null,
+      "lines": 11
+    },
+    "C10": {
+      "devices": 58,
+      "usecases": null,
+      "lines": 10
+    },
+    "C11": {
+      "devices": 60,
+      "usecases": null,
+      "lines": 11
+    },
+    "C12": {
+      "devices": 272,
+      "usecases": null,
+      "lines": 12
+    },
+    "C13": {
+      "devices": 470,
+      "usecases": null,
+      "lines": 12
+    },
+    "C14": {
+      "devices": 80,
+      "usecases": null,
+      "lines": 12
+    },
+    "C15": {
+      "devices": 316,
+      "usecases": null,
+      "lines": 12
+    },
+    "C16": {
+      "devices": 225,
+      "usecases": null,
+      "lines": 12
+    },
+    "C17": {
+      "devices": 198,
+      "usecases": null,
+      "lines": 12
+    },
+    "C18": {
+      "devices": 415,
+      "usecases": null,
+      "lines": 12
+    },
+    "C19": {
+      "devices": 168,
+      "usecases": null,
+      "lines": 12
+    },
+    "C20": {
+      "devices": 366,
+      "usecases": null,
+      "lines": 12
+    },
+    "C21": {
+      "devices": 119,
+      "usecases": null,
+      "lines": 12
+    },
+    "C22": {
+      "devices": 73,
+      "usecases": null,
+      "lines": 11
+    },
+    "C23": {
+      "devices": 321,
+      "usecases": null,
+      "lines": 12
+    },
+    "C24": {
+      "devices": 287,
+      "usecases": null,
+      "lines": 12
+    },
+    "C26": {
+      "devices": 448,
+      "usecases": null,
+      "lines": 12
+    },
+    "C27": {
+      "devices": 718,
+      "usecases": null,
+      "lines": 12
+    },
+    "C28": {
+      "devices": 287,
+      "usecases": null,
+      "lines": 12
+    },
+    "C29": {
+      "devices": 226,
+      "usecases": null,
+      "lines": 12
+    },
+    "C30": {
+      "devices": 461,
+      "usecases": null,
+      "lines": 12
+    },
+    "C31": {
+      "devices": 261,
+      "usecases": null,
+      "lines": 12
+    },
+    "C32": {
+      "devices": 95,
+      "usecases": null,
+      "lines": 12
+    },
+    "C33": {
+      "devices": 380,
+      "usecases": null,
+      "lines": 12
+    },
+    "C34": {
+      "devices": 82,
+      "usecases": null,
+      "lines": 10
+    },
+    "C35": {
+      "devices": 331,
+      "usecases": null,
+      "lines": 12
+    },
+    "C37": {
+      "devices": 115,
+      "usecases": null,
+      "lines": 12
+    },
+    "C38": {
+      "devices": 95,
+      "usecases": null,
+      "lines": 11
+    },
+    "C39": {
+      "devices": 187,
+      "usecases": null,
+      "lines": 12
+    },
+    "C40": {
+      "devices": 360,
+      "usecases": null,
+      "lines": 12
+    }
+  }
+}
