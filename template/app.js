@@ -108,14 +108,6 @@ function filtered() {
 function anyFilter() { return S.q || DIMS.some(function (d) { return S.f[d].size; }); }
 
 // ---------------------------------------------------------- pieces
-// Label / value rows under a panel's main number, so a narrow panel carries its context.
-function facts(title, rows, key) {
-  rows = rows.filter(function (r) { return r; });
-  if (!rows.length) return '';
-  return '<div class="facts">' + (title ? '<div class="kpi-label">' + (key ? '<i class="key ' + key + '"></i>' : '') + esc(title) + '</div>' : '') + rows.map(function (r) {
-    return '<div class="line-row"><span>' + esc(r[0]) + '</span><b>' + fmt(r[1]) + '</b></div>';
-  }).join('') + '</div>';
-}
 // The focal chart: active devices at the end of each month of the year so far (onboardedByMonth.end).
 // Needs the Offboard date column; without it there are no month-end totals and the chart is left out.
 // Lines are SVG stretched to the plot; points, labels and the month bands are HTML placed in percent, so text and
@@ -454,22 +446,8 @@ function monthChart(dv, x, active) {
                                : 'Active devices counted in the month of their Onboarded date.') + (cur < 11 ? ' Later months are added as they are reported.' : '') +
     (dv.undated ? ' +' + fmt(dv.undated) + ' without an onboarded date.' : '') + '</div></section>';
 }
-// UF and Non-UF devices (devices.byChannel, from the Channel column). Left out when the export has no Channel column.
-function channelPanel(dv, extra) {
-  var ch = dv.byChannel;
-  if (!ch) return '';
-  var rows = [['UF', ch.uf, ''], ['Non-UF', ch.nonUf, ' quiet']];
-  return '<section class="panel grow" data-panel="channel"><div class="list-head"><h2>UF and Non-UF devices</h2></div><div class="share">' +
-    rows.map(function (r) {
-      return '<div class="share-row"><div class="top"><span class="name">' + r[0] + '</span><span class="num">' + fmt(r[1]) + '</span></div>' +
-        '<span class="track"><span class="fill' + r[2] + '" style="width:' + (dv.current ? r[1] / dv.current * 100 : 0).toFixed(1) + '%"></span></span></div>';
-    }).join('') + '</div>' + (extra || '') + '<p class="small">From the Channel column in log_source_master. Every value other than UF counts as Non-UF. Bars show each share of ' +
-    fmt(dv.current) + ' active devices.</p></section>';
-}
-// This month's new devices by channel.
-function channelNew(x) { return facts('Added in ' + M.monthName + ' by channel', [['UF', x.newByChannel.uf], ['Non-UF', x.newByChannel.nonUf]], 'on'); }
-// Group page: the numbers to read first, one small box each.
-function statStrip(dv, x) {
+// Group page and company overview: the numbers to read first, one small box each (no Companies box on a company page).
+function statStrip(dv, x, company) {
   var ch = dv.byChannel, prev = x ? x.prevEnd : dv.prev, net = prev == null ? null : dv.current - prev;
   var withDev = D.companies.filter(function (c) { return c.devices.current > 0; }).length;
   var share = function () { return 'Of ' + fmt(dv.current) + ' active devices'; };
@@ -484,7 +462,7 @@ function statStrip(dv, x) {
     box('on', 'Onboarded', dv.new, 'In ' + esc(M.monthName), 'on') +
     (x ? box('off', 'Offboarded', x.offboarded, 'In ' + esc(M.monthName), 'off') : '') +
     (ch ? box('uf', 'UF', ch.uf, share(ch.uf), '', nch ? nch.uf : null) + box('nonuf', 'Non-UF', ch.nonUf, share(ch.nonUf), '', nch ? nch.nonUf : null) : '') +
-    box('companies', 'Companies', withDev, 'With active devices, of ' + fmt(D.companies.length)) + '</div>';
+    (company ? '' : box('companies', 'Companies', withDev, 'With active devices, of ' + fmt(D.companies.length))) + '</div>';
 }
 function renderGroup() {
   var g = D.group, dv = g.devices, list = filtered();
@@ -596,9 +574,8 @@ function renderCompany(c) {
   // The month panel, as on the group page: active devices per month (bars or line) and devices onboarded per month.
   var ledger = groupMonthPanel(dv, cx);
 
-  // Left column: UF / Non-UF (with the group's totals for context), categories (selecting one filters the device type chart).
-  var gch = D.group.devices.byChannel;
-  var left = channelPanel(dv, cx ? channelNew(cx) : gch ? facts('Across the group', [['UF devices', gch.uf], ['Non-UF devices', gch.nonUf]]) : '');
+  // Left column: categories (selecting one filters the device type chart). UF and Non-UF are in the number boxes at the top.
+  var left = '';
   if (M.hasLayers) {
     left += '<section class="panel" data-panel="categories"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Categories</h2><b>' + c.layers.length + ' of ' + L + ' deployed</b></div>' +
       (canFilter && c.layers.length ? '<p class="hint" style="margin-bottom:0">Select a deployed category to filter the device type chart.</p>' : '') + '<div style="margin-top:8px">' +
@@ -652,8 +629,9 @@ function renderCompany(c) {
     '<div class="chart-head">' + (menu ? viewPick('cview', t, 'active') : '<h2 class="chart-title">' + esc(title) + '</h2>') + '<span class="muted" style="font-size:13px">' + esc(note) + '</span></div>' +
     chips + chart + (foot ? '<div class="foot">' + esc(foot) + '</div>' : '');
   var charts = '<section class="panel" data-panel="charts">' + tabs(tl, t, 'ctab') + body + added + '</section>';
-  return companyHeader(c, 'overview') + '<div class="layout grp solo">' + ledger + '</div>' +
-    '<div class="layout grp"><div class="stack">' + left + '</div><div class="stack">' + charts + productPanel(c) + '</div></div>';
+  return companyHeader(c, 'overview') + statStrip(dv, cx, c) + '<div class="layout grp solo">' + ledger + '</div>' +
+    (left ? '<div class="layout grp"><div class="stack">' + left + '</div><div class="stack">' + charts + productPanel(c) + '</div></div>'
+          : '<div class="layout grp solo"><div class="stack">' + charts + productPanel(c) + '</div></div>');
 }
 function tq(rowText) { return !S.tq || rowText.toLowerCase().indexOf(S.tq.toLowerCase()) >= 0; }
 // ---------------------------------------------------------- asset list (unpacked in the browser)

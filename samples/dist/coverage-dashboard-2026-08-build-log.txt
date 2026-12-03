@@ -9,7 +9,7 @@ lines of defense (Category): 12: Active Directory, Cloud Tenant, Database, EDR, 
 company names: anonymised to codes (anonymise_companies: true)
 UF / Non-UF (Channel): 3,414 UF, 6,857 Non-UF
 August: 642 onboarded (still active), 44 offboarded; active at the end of July 9,673, of August 10,271
-dashboard size 495 KB
+dashboard size 493 KB
 month-over-month check: no summary for 2026-07 at samples/dist/coverage-dashboard-2026-07-summary.json (skipped)
 wrote samples/dist/coverage-dashboard-2026-08.html
 wrote samples/dist/coverage-dashboard-2026-08-build-log.txt

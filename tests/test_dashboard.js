@@ -441,13 +441,31 @@ test('UF and Non-UF: Channel UF against every other value; totals add up', () =>
   assert.equal(g.byChannel.uf + g.byChannel.nonUf, g.current);
   assert.equal(sum(D.companies.map(c => c.devices.byChannel.uf)), g.byChannel.uf);
   D.companies.forEach(c => assert.equal(c.devices.byChannel.uf + c.devices.byChannel.nonUf, c.devices.current, c.code));
-  const shown = scope => [...scope.querySelectorAll('[data-panel="channel"] .share-row .num')].map(e => num(e.textContent));
-  // group page: UF and Non-UF are number boxes at the top; the channel panel is on company pages only
+  const shown = () => ['uf', 'nonuf'].map(k => num(ctx.d.querySelector(`[data-stat="${k}"] .stat-num`).textContent));
+  // UF and Non-UF are number boxes at the top of the group page and of every company overview; there is no UF panel
   assert.equal(ctx.d.querySelector('[data-panel="channel"]'), null, 'no UF panel on the group page');
-  assert.deepEqual(['uf', 'nonuf'].map(k => num(ctx.d.querySelector(`[data-stat="${k}"] .stat-num`).textContent)), [g.byChannel.uf, g.byChannel.nonUf]);
+  assert.deepEqual(shown(), [g.byChannel.uf, g.byChannel.nonUf]);
   const c = D.companies[1];
   nav(ctx, `#/c/${c.code}`);
-  assert.deepEqual(shown(ctx.d), [c.devices.byChannel.uf, c.devices.byChannel.nonUf]);
+  assert.equal(ctx.d.querySelector('[data-panel="channel"]'), null, 'no UF panel on a company overview');
+  assert.deepEqual(shown(), [c.devices.byChannel.uf, c.devices.byChannel.nonUf]);
+});
+
+test('company overview: number boxes on top, as on the group page, without the Companies box', () => {
+  const ctx = open(), D = ctx.api.data;
+  for (const c of [D.companies[0], D.companies.find(x => x.devices.offboarded) || D.companies[1]]) {
+    nav(ctx, `#/c/${c.code}`);
+    const dv = c.devices, box = k => { const e = ctx.d.querySelector(`[data-stat="${k}"] .stat-num`); return e ? num(e.textContent) : null; };
+    assert.equal(box('active'), dv.current, c.code);
+    assert.equal(box('on'), dv.new, c.code);
+    assert.equal(box('off'), D.meta.hasOffboard ? dv.offboarded : null, c.code);
+    if (D.meta.hasChannel) assert.equal(box('uf') + box('nonuf'), dv.current, c.code);
+    assert.equal(box('companies'), null, 'no Companies box on a company page');
+    const prev = D.meta.hasOffboard ? dv.prev : dv.current - dv.new, net = dv.current - prev;
+    assert.match(ctx.d.querySelector('[data-stat="active"] .kpi-foot').textContent, new RegExp(Math.abs(net).toLocaleString('en-US') + ' since the end of ' + D.meta.prevMonthName));
+    const order = [...ctx.d.querySelectorAll('[data-panel]')].map(e => e.getAttribute('data-panel'));
+    assert.deepEqual(order.slice(0, 2), ['stats', 'onboarded'], 'boxes first, then the month panel');
+  }
 });
 
 test('company overview: use case parts are removed; Detections is not in the sub-menu', () => {
@@ -645,9 +663,8 @@ test('onboarded and offboarded: the month cards, the line and the Status view ad
   check(c.devices, c.code);
   status(c.devices, 'cview', 'category', c.code);
   status(c.devices, 'cview', 'type', c.code);
-  if (D.meta.hasChannel) {
-    const ch = [...ctx.d.querySelectorAll('[data-panel="channel"] .facts')].pop();
-    assert.equal(ch.querySelector('.kpi-label').textContent, 'Added in ' + D.meta.monthName + ' by channel');
+  if (D.meta.hasChannel) {  // this month's additions by channel, under the UF and Non-UF boxes
+    assert.deepEqual(['uf', 'nonuf'].map(k => num(ctx.d.querySelector(`[data-stat="${k}"] .stat-add`).textContent)), [c.devices.newByChannel.uf, c.devices.newByChannel.nonUf]);
   }
   assert.ok(/\.months:has\(\.mon\[tabindex\]:hover\)/.test(HTML), 'pointing at a month dims the others');
 });
