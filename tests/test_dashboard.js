@@ -793,6 +793,18 @@ test('search suggestions: grouped picks open a company or add a filter; arrows a
     assert.equal(ctx.api.state.q, '');
     assert.equal(ctx.d.getElementById('sug'), null);
   }
+  // on a company overview a category pick filters the device type chart, so a Status view there goes back to Active
+  const fc = D.companies.find(x => x.layers.length) || D.companies[0];
+  if (D.meta.hasLayers && D.meta.hasDeviceType && fc.devices.byCategoryType && fc.devices.statusByMonth) {
+    nav(ctx, '#/c/' + fc.code);
+    click(ctx.d.querySelector('[data-panel="charts"] button.tab[data-val="type"]'));
+    const sel = ctx.d.querySelector('[data-pick="cview"]'); sel.value = 'status'; sel.dispatchEvent(new ctx.w.Event('change', { bubbles: true }));
+    type(fc.layers[0]);
+    click([...ctx.d.querySelectorAll('#sug .so')].find(o => o.querySelector('.sl').textContent === fc.layers[0]));
+    assert.equal(ctx.api.state.cview.type, 'active');
+    assert.equal(ctx.d.querySelectorAll('[data-cchips] .chip').length, 1, 'the category filter shows on the device type chart');
+    nav(ctx, '#/');
+  }
   const big = biggest(D);
   await assetsPage(ctx, big.code);
   type('zzzz-none');

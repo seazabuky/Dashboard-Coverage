@@ -335,7 +335,7 @@ function applySug(x) {
   else if (x.act === 'ftype') { S.f.type.add(x.val); S.q = ''; }
   else if (x.act === 'aline') { S.af.line.add(x.val); S.tq = ''; }
   else if (x.act === 'atype') { S.af.type.add(x.val); S.tq = ''; }
-  else if (x.act === 'cat') { S.cf.add(x.val); S.ctab = 'type'; S.tq = ''; }
+  else if (x.act === 'cat') { S.cf.add(x.val); S.ctab = 'type'; S.cview.type = 'active'; S.tq = ''; }
   else S.tq = x.val;
   var q = document.getElementById('q'); if (q) q.blur();
   render();

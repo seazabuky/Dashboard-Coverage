@@ -1,8 +1,8 @@
 # Handoff: group security coverage dashboard
 
-**Status as of:** 17 November 2026
-**Code version:** 1.3.0 (`dashboard/__init__.py`)
-**Attach with this file:** `coverage-dashboard.zip`, the full project with code, template, tests and sample data. If the zip isn't attached, ask for it before changing anything.
+**Status as of:** 3 December 2026
+**Code version:** 1.3.0 (`dashboard/__init__.py`), plus the redesign of December 2026 (section 13, items 18 and 19)
+**Repository:** the private GitHub repository `seazabuky/Dashboard-Coverage`, branch `main`. If you were given `coverage-dashboard.zip` instead, it holds the same project. Ask for one of them before changing anything.
 
 ## For the Claude receiving this
 
@@ -20,12 +20,16 @@ This is a monthly security coverage dashboard for a group of about 40 companies.
 
 Page levels:
 
-Since version 1.2.0 (section 13, items 11 to 15), with the 1.3.0 changes (item 17):
+Since the redesign of December 2026 (section 13, items 18 and 19):
 
-- **L1, group overview:** three rows. Row 1: active devices with "▲ N Onboarded" and "▼ N Offboarded" this month, the group facts, and the onboarded and offboarded devices by category, beside devices onboarded in each month of the reporting year (pointing at a month shows its onboarded, offboarded and end-of-month active total, and dims the other months). Row 2: UF and Non-UF devices, beside chart tabs for devices by category, type and company. Row 3: the filterable company list, full width.
-- **L2, company overview:** row 1 as on L1, for one company. Left column: UF and Non-UF (with "Added in <month> by channel") and Categories ("X of N deployed"); the log source types panel was removed in 1.3.0. Right column: chart tabs (devices by category, devices by type, and log sources when `use_cases` is true), with "Added in <month>" listing only new detection use cases when `use_cases` is true, then the products table.
+- **L1, group overview:** full-width rows, top to bottom.
+  1. Number boxes: Active devices (with the change since the end of last month), Onboarded, Offboarded, UF and Non-UF (each with "+N added in <month>"), Companies.
+  2. The month panel. Tab Active devices per month: each month's active total at its end, as bars (default) or a line (Bar | Line). Tab Devices onboarded per month: onboarded above the line, offboarded below it. Pointing at a month shows its onboarded, offboarded and end-of-month active total, and dims the other months.
+  3. The filterable company list.
+  4. The chart panel, tabs Device Category, Device Type and Company. On the first two the title is a menu: Active devices by category / device type, or Status by category / device type (onboarded and offboarded in one month, with a Month menu, January to the reporting month).
+- **L2, company overview:** the same month panel, full width. Left column: UF and Non-UF (with "Added in <month> by channel") and Categories ("X of N deployed"). Right column: the chart panel (Device Category, Device Type, and Log sources when `use_cases` is true) with the same title menus, "Added in <month>" listing only new detection use cases when `use_cases` is true, then the products table. There is no Active devices card on L1 or L2 any more.
 - **L3, technical detail per company:**
-  - **Assets:** cards for Onboarded, Offboarded, UF and Non-UF that filter the list, devices per category and device type, plus the asset list: every device of the company, active and decommissioned, all rows at once, with a "Status in <month>" column.
+  - **Assets:** number boxes for Active devices, Onboarded, Offboarded, UF and Non-UF that filter the list, a Categories box, a filter box (Status, Channel, Category, Device type), the Device Category and Device Type tables, and the asset list: every device of the company, active and decommissioned, all rows at once, with a "Status in <month>" column.
   - **Sources:** each sourcetype with the Splunk use cases that read it. Since 1.3.0 it has no menu entry, but it still opens by address (`#/c/<code>/sources`).
   - **Detections:** still built and reachable by address (`#/c/<code>/detections`), but it has no menu entry (section 7, item 1).
 
@@ -33,10 +37,10 @@ Since version 1.2.0 (section 13, items 11 to 15), with the 1.3.0 changes (item 1
 
 ## 2. Current state
 
-- All tests pass: 35 jsdom UI tests (run against builds with use cases off and on, names shown, no use case name column, no product_name column and no Offboard date column) and 35 Python pipeline tests.
+- All tests pass: 41 jsdom UI tests (run against builds with use cases off and on, names shown, no use case name column, no product_name column and no Offboard date column) and 36 Python pipeline tests.
 - **Everything has been tested on synthetic data only.** The generator `tests/make_samples.py` writes the real headers (section 5). No real exports were shared in the original chat.
 - **The Detections page is on hold and has no menu entry.** What it should show, or whether to delete it, is still open (section 7, item 1).
-- **The project changed hands in November 2026.** The current owner approved the 1.2.0 redesign from drafts built on synthetic data.
+- **The project changed hands in November 2026.** The current owner approved the 1.2.0 redesign from drafts built on synthetic data, and the December 2026 redesign from a sample build (section 13, items 18 and 19).
 - **Use cases are switched off** (`use_cases: false`, the default) because the owner is not using Usecase_inventory yet. Switch it to true in `config/settings.json` when that changes; nothing else needs editing.
 - **The owner wants real company names shown.** That means `anonymise_companies: false` in their `config/settings.json`. The code default stays `true` as the safe default.
 
@@ -47,7 +51,7 @@ Since version 1.2.0 (section 13, items 11 to 15), with the 1.3.0 changes (item 1
 | `coverage-dashboard.zip` | the whole project | unzip and work from here |
 | `sample-dashboard-with-names-2026-08.html` | a built dashboard from synthetic data, names shown | the chat file preview doesn't run JavaScript, so it looks blank there; open it in a browser |
 | `README.md` | user manual: setup, monthly runbook, settings, code map | also inside the zip |
-| Published preview of the sample: https://claude.ai/artifact/Em9gyPp8HvJF82DypzP7vr | the same sample as a hosted page | private to the owner unless they share it |
+| Published preview of the sample: https://claude.ai/artifact/Em9gyPp8HvJF82DypzP7vr | the same sample as a hosted page | private to the owner unless they share it; shows the 1.3.0 look, before the December 2026 redesign |
 | Early design mockup: https://claude.ai/artifact/AzSGiqxmBq4BtufC4noPEv | first visual mockup (L1, L2, L3 Sources) | **superseded** by the real template; history only |
 
 ## 4. Requirements, in the owner's priority order
@@ -132,10 +136,14 @@ company,inventory_hostname,log_from_main,log_from_alternate,max_log_missing_min,
 | Devices onboarded per month | Devices by the month of `Onboarded date` (since 1.3.0 including those offboarded since, see "Month chart with offboarding"), for the reporting year, January to the reporting month; later months show as empty slots. The reporting month equals "new this month". Shown on L1 and L2. The owner accepted that a month can be lower than the one before it (section 8). |
 | UF and Non-UF | `Channel` equal to UF (ignoring case and spaces) is UF; every other value, blank included, is Non-UF. Owner's rule, word for word. Shown on L1 and L2, left out when the column is absent. |
 | Products and log sources (L2) | `product_name` and `Sourcetype` from Splunk Inventory Main, per company. One row per product, sourcetypes as small tags, two columns (Product, Sourcetype). A blank product reads "No product recorded". Left out when the column is absent. |
-| Category filter on L2 | Selecting a deployed category in the Categories panel switches the chart to "Devices by type" and limits that chart to the selected categories (they add up). It changes nothing else on the page. Counts come from `devices.byCategoryType`. |
+| Category filter on L2 | Selecting a deployed category in the Categories panel switches the chart to Device Type (Active devices) and limits that chart to the selected categories (they add up). It changes nothing else on the page. Counts come from `devices.byCategoryType`. |
 | Group filters | Unchanged: categories AND, device types OR, companies OR, different kinds AND. The owner asked about making device types AND and chose to leave it. |
 | Use cases switched off | Owner's request while Usecase_inventory is not in use: setting `use_cases`, default false. Off: Usecase_inventory is not looked for, Splunk Inventory Main's Use Case column is ignored and not required, `usecases` is null (group, companies, summary.json), sources carry no `uc`, the month-over-month check compares devices only, and no use case issue CSVs are written. Hidden in the dashboard: the "Log sources" tab, new use cases under "Added in <month>", the use case KPI, columns, heading and footnote on the Sources page, and the Detections page (its address opens the overview). Device numbers are identical either way (tested). |
 | Theme | The Compact (density) button was replaced by an icon button for light and dark. It starts from the computer's setting and follows it until the button is used. The choice is not stored, and print always uses the light colours. |
+| Redesign, December 2026 | Owner's requests, approved from a sample build. A new look (the Dusk theme: light and dark token sets, Wix Madefor fonts embedded in the file). L1: number boxes on top; the month panel with two tabs (active total per month, onboarded per month); the UF and Non-UF panel removed (the numbers are in the boxes); Companies before the chart panel. Assets: the top cards became number boxes, plus a filter box with more Status options. Search suggestions on the group page, company overviews and Assets pages. Wording kept plain (owner's request). |
+| Active devices card removed (December 2026) | Owner's request, on L1 and L2. Its month-end line is the Line view of Active devices per month (Bar is the default). Without the Offboard date column there are no month-end totals, so there is no Bar \| Line and no Active devices tab. |
+| Status view (December 2026) | Owner's request: the separate "Onboarded and offboarded in <month> by category" panel moved into the chart panel as Status by category, and Status by device type was added. A Month menu picks any month from January to the reporting month. Data: `devices.statusByMonth`, counted by the same rule as the month totals (section 9); blank categories and device types are counted in the totals but have no row. Selecting a category on L2 (Categories panel or a search pick) returns the Device Type chart to Active, because that filter applies to active devices only. |
+| Names (December 2026) | Owner's names, every page: "Devices by category" is "Device Category", "Devices by device type" is "Device Type", "Devices by company" is "Company" (chart tabs and the Assets table headings). Chart titles still read "Active devices by category" and so on. |
 | In-page links | A click on any `#/...` link is handled by `app.js` (`go()`), because inside a sandboxed preview frame the browser resolves the link against the host page and it goes nowhere. Ctrl, Shift, Alt and Cmd clicks are left to the browser. |
 
 ## 7. Open questions (waiting on the owner)
@@ -165,7 +173,7 @@ company,inventory_hostname,log_from_main,log_from_alternate,max_log_missing_min,
 - L1 shows plain counts: no fractions, no percentages, one colour. Company pages say "X of N deployed" in the Categories panel, and absent categories read "None recorded" with no inferred reason.
 - Never claim "100% covered". Show deployment (tools, feeds) instead.
 - Increases get a neutral up-arrow. Since 1.3.0 decreases are shown, but only as offboarded devices, with a down-arrow in the chart's orange (owner-approved); no other decline is shown. The monthly chart shows devices onboarded per month, so a lower month is a smaller intake, not a decline; the current owner accepted this reading.
-- Keep each row as a narrow panel on the left and a wide panel on the right. Technical detail (hostnames, rule names) appears only on L3. Sourcetypes appear on L2 in two places the owners asked for: the "Log sources" tab and the products table.
+- On L2, keep the narrow panels on the left and the wide panels on the right; L1 rows are full width since the December 2026 redesign. Technical detail (hostnames, rule names) appears only on L3. Sourcetypes appear on L2 in two places the owners asked for: the "Log sources" tab and the products table.
 
 ## 9. How it works
 
@@ -201,7 +209,7 @@ python3 check_build.py dist/*/coverage-dashboard-*.html
 - `tactics`: [[TA id, name], ...] in kill-chain order.
 - `group`:
   - companies (count);
-  - devices: current, new, prev (active at the end of last month; current minus new without hasOffboard), undated, byCategory, newByCategory, noCategory, onboardedByMonth ({year, months: 12 counts, null after the reporting month}, plus off and end with hasOffboard: offboarded in each month and active at its end), offboarded and offboardedByCategory (with hasOffboard), byChannel ({uf, nonUf}) and newByChannel ({uf, nonUf}) when the Channel column exists, and byType, newByType, noType and byCategoryType ({category: {type: n}}) when the Device Type column exists;
+  - devices: current, new, prev (active at the end of last month; current minus new without hasOffboard), undated, byCategory, newByCategory, noCategory, onboardedByMonth ({year, months: 12 counts, null after the reporting month}, plus off and end with hasOffboard: offboarded in each month and active at its end), offboarded and offboardedByCategory (with hasOffboard), statusByMonth (12 entries, null after the reporting month: {cat: {category: [onboarded, offboarded]}, type: {device type: [onboarded, offboarded]}}, type only when the Device Type column exists; the same counts as onboardedByMonth months and off, blank labels left out; the build blocks if they do not add up), byChannel ({uf, nonUf}) and newByChannel ({uf, nonUf}) when the Channel column exists, and byType, newByType, noType and byCategoryType ({category: {type: n}}) when the Device Type column exists;
   - usecases: current, new, prev, byTech, noTech, byTactic, untagged, byTechTactic ({tech: {TA: n}}, '' = no technology) and untaggedByTech;
   - layerCounts.
 - `assets`: columns (labels), dicts (per-column value dictionaries or null), lineCol, typeCol, chanCol (the Channel column, or null), and packed (gzip + base64 of {code: rows}; each row holds a value or dictionary index per column, plus a trailing status code: 0 active, 1 new, 2 offboarded, 3 decom, `model.STATUS`).
@@ -269,3 +277,5 @@ python3 -m unittest tests/test_pipeline.py -v
 15. In-page links routed by `app.js` so they work inside preview frames. Tests: 32 jsdom, 28 pipeline; `make_samples.py` writes a Product column and takes `--no-product-column`.
 16. Setting `use_cases` (default false) switches use cases off, and the product column is read from `product_name`. Tests: 33 jsdom, 32 pipeline; the pipeline tests switch use cases on for the full build and cover the default in `UseCasesOff`.
 17. **1.3.0, onboarded and offboarded.** Device status from csoc_get_log + Onboarded date + Offboard date (setting `decom_log_values`, default ["T"]); offboarded devices this month by category; last month = active at the end of last month; month cards on hover with onboarded, offboarded and the active total at the month's end, dimming the other months; "Added in <month> by channel" in the UF panel; log source types panel and the Sources menu entry removed from L2; Assets page cards that filter the list; asset list of every device (active and decommissioned) with Channel, Offboarded date and "Status in <month>" columns and no paging; blue for onboarded and orange for offboarded throughout. Approved by the owner from mockup drafts (v1 to v6). Tests: 35 jsdom, 35 pipeline; `make_samples.py` takes `--decom` and `--no-offboard-column`.
+18. **Redesign (December 2026).** The Dusk look in light and dark; L1 number boxes, the month panel with tabs for the active total per month and onboarded per month, Companies before the chart panel, the UF and Non-UF panel taken off L1; Assets number boxes and a filter box with more Status options; search suggestions on the group page, company overviews and Assets pages. Approved by the owner from a sample build.
+19. **Active devices card removed, Status view, names.** Bar | Line in Active devices per month (L1 and L2, Bar by default); chart title menus for Active devices or Status by category / device type with a Month menu; `statusByMonth` in the data model with a build check; tabs renamed Device Category, Device Type and Company. Tests: 41 jsdom, 36 pipeline. The project went to the private GitHub repository `seazabuky/Dashboard-Coverage`.
