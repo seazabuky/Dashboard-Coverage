@@ -143,23 +143,32 @@ function pulse(dv, x, inPanel) {
   var line = '<polyline points="' + ends.map(function (v, i) { return X(i).toFixed(2) + ',' + Y(v).toFixed(2); }).join(' ') + '"></polyline>';
   var ylab = ticks.map(function (t) { return '<span class="yl" style="top:' + Y(t).toFixed(2) + '%">' + fmt(t) + '</span>'; }).join('');
   var pts = ends.map(function (v, i) { return '<i class="pt' + (i === last ? ' end' : '') + '" style="left:' + X(i).toFixed(2) + '%;top:' + Y(v).toFixed(2) + '%"></i>'; }).join('');
+  // each month's active total over its point, read without pointing (short form when the chart is narrow)
+  var vals = ends.map(function (v, i) {
+    return '<span class="pv' + (i === last ? ' end' : '') + '" style="left:' + X(i).toFixed(2) + '%;top:' + Y(v).toFixed(2) + '%"><span class="full">' + fmt(v) + '</span><span class="short">' + short(v) + '</span></span>';
+  }).join('');
   var bands = ends.map(function (v, i) {
     var a = i ? (X(i - 1) + X(i)) / 2 : 0, b = i < last ? (X(i) + X(i + 1)) / 2 : 100, w = b - a, t = x.months[i];
     var at = ((X(i) - a) / w * 100).toFixed(2) + '%';
-    // the card spans the plot and its scale, whichever month opened it
-    var tipBox = 'left:calc(' + (-a / w * 100).toFixed(2) + '% - var(--pulse-gutter));width:calc(' + (100 / w * 100).toFixed(2) + '% + var(--pulse-gutter))';
-    return '<div class="pb" tabindex="0" style="left:' + a.toFixed(2) + '%;width:' + w.toFixed(2) + '%" aria-label="' + MONTHS[i] + ' ' + ob.year + ': ' +
+    // the card opens beside the month's point, the bar chart's size: early months to the right, later ones to the left.
+    // When the chart is narrow it opens under the plot across its width (--tl, --tw).
+    var vars = '--tx:' + at + ';--tl:calc(' + (-a / w * 100).toFixed(2) + '% - var(--pulse-gutter));--tw:calc(' + (100 / w * 100).toFixed(2) + '% + var(--pulse-gutter))';
+    return '<div class="pb' + (i > last / 2 ? ' late' : '') + '" tabindex="0" style="left:' + a.toFixed(2) + '%;width:' + w.toFixed(2) + '%;' + vars + '" aria-label="' + MONTHS[i] + ' ' + ob.year + ': ' +
       fmt(v) + ' active at the end of the month, ' + fmt(t.on) + ' onboarded, ' + fmt(t.off) + ' offboarded">' +
       '<i class="cx" style="left:' + at + '"></i><i class="ph" style="left:' + at + ';top:' + Y(v).toFixed(2) + '%"></i>' +
-      monthTip(i, ob.year, t, tipScale).replace('<span class="tip"', '<span class="tip" style="' + tipBox + '"') + '</div>';
+      monthTip(i, ob.year, t, tipScale) + '</div>';
   }).join('');
-  var months = ends.map(function (v, i) { return '<span style="left:' + X(i).toFixed(2) + '%">' + MONTHS[i].slice(0, 3) + '</span>'; }).join('');
+  // under each month: its name, then the devices onboarded and offboarded in it (as under the bars)
+  var months = ends.map(function (v, i) {
+    var t = x.months[i];
+    return '<span class="xm' + (i === last ? ' cur' : '') + '" style="left:' + X(i).toFixed(2) + '%"><span class="id">' + MONTHS[i].slice(0, 3) + '</span>' +
+      '<small class="io"><b class="ion"><i class="key on"></i>+' + fmt(t.on) + '</b><b class="ioff"><i class="key off"></i>\u2212' + fmt(t.off) + '</b></small></span>';
+  }).join('');
   var change = ends[last] - ends[0];
   return '<figure class="pulse' + (inPanel ? ' wide' : '') + '">' + (inPanel ? '' : '<figcaption class="kpi-label">Active devices at the end of each month</figcaption>') +
     '<div class="plot"><div class="ylabels" aria-hidden="true">' + ylab + '</div><div class="area">' +
     '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g class="grid">' + grid + '</g><g class="line">' + line + '</g></svg>' +
-    '<span class="vl" aria-hidden="true" style="left:' + X(last).toFixed(2) + '%;top:' + Y(ends[last]).toFixed(2) + '%">' + fmt(ends[last]) + '</span>' +
-    '<div class="pts" aria-hidden="true">' + pts + '</div>' + bands + '</div>' +
+    '<div class="pts" aria-hidden="true">' + pts + vals + '</div>' + bands + '</div>' +
     '<div class="xlabels" aria-hidden="true">' + months + '</div></div>' +
     '<p class="pulse-note">' + (change >= 0 ? '+' : '−') + fmt(Math.abs(change)) + ' since the end of ' + MONTHS[0] + '. Scale starts at ' + fmt(d0) + ', not zero.</p></figure>';
 }

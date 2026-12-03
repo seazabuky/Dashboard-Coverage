@@ -628,7 +628,12 @@ test('onboarded and offboarded: the month cards, the line and the Status view ad
       assert.equal(num(b.querySelector('.tip .tv').textContent), ob.end[i], `${label} band ${i + 1} active`);
       assert.deepEqual(rows, [ob.months[i], ob.off[i]], `${label} band ${i + 1} on/off`);
     });
-    assert.equal(num(ctx.d.querySelector('[data-panel="onboarded"] .pulse .vl').textContent), dv.current);
+    // read without pointing: each month's active total over its point, its onboarded and offboarded under its name
+    const pv = [...ctx.d.querySelectorAll('[data-panel="onboarded"] .pulse .pv .full')].map(e => num(e.textContent));
+    assert.deepEqual(pv, [...ob.end.slice(0, cur + 1)], `${label} point labels`);
+    assert.equal(num(ctx.d.querySelector('[data-panel="onboarded"] .pulse .pv.end .full').textContent), dv.current);
+    const io = [...ctx.d.querySelectorAll('[data-panel="onboarded"] .pulse .xm')].map(m => [num(m.querySelector('.ion').textContent), num(m.querySelector('.ioff').textContent)]);
+    assert.deepEqual(io, [...ob.months.slice(0, cur + 1)].map((n, i) => [n, ob.off[i]]), `${label} onboarded and offboarded under the months`);
     click(ctx.d.querySelector('[data-act="mview"][data-val="bar"]'));
     assert.ok(ctx.d.querySelector('[data-panel="onboarded"] .months.active'));
   };

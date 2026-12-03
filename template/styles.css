@@ -233,24 +233,42 @@ h2 { font-size: var(--text-lg); }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plot .grid line { stroke: var(--color-rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .plot .line polyline { fill: none; stroke: var(--color-on); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.plot .ylabels { position: absolute; left: 0; top: 0; bottom: calc(22px + var(--space-2xs)); width: calc(var(--pulse-gutter) - var(--space-sm)); }
+.plot { --xh: 58px; container-type: inline-size; }
+.plot .ylabels { position: absolute; left: 0; top: 0; bottom: calc(var(--xh) + var(--space-2xs)); width: calc(var(--pulse-gutter) - var(--space-sm)); }
 .plot .yl { position: absolute; right: 0; transform: translateY(-50%); font-size: var(--text-xs); color: var(--color-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .plot .pts, .plot .pb { position: absolute; top: 0; bottom: 0; }
 .plot .pts { left: 0; right: 0; pointer-events: none; }
 .plot .pt { position: absolute; width: 7px; height: 7px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--color-surface); box-shadow: inset 0 0 0 2px var(--color-on); }
 .plot .pt.end { width: 10px; height: 10px; background: var(--color-on); }
-.plot .vl { position: absolute; transform: translate(-100%, -150%); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
-.plot .xlabels { position: relative; height: 22px; margin-top: var(--space-2xs); }
-.plot .xlabels span { position: absolute; top: 0; transform: translateX(-50%); font-size: var(--text-xs); color: var(--color-muted); }
+/* each month's active total over its point */
+.plot .pv { position: absolute; transform: translate(-50%, calc(-100% - var(--space-xs))); padding: 0 var(--space-2xs); border-radius: var(--radius-small); background: var(--color-surface); font-size: var(--text-xs); font-weight: 500; color: var(--color-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; transition: opacity var(--dur-micro) var(--ease-out); }
+.plot .pv.end { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.plot .pv .short { display: none; }
+.plot .xlabels { position: relative; height: var(--xh); margin-top: var(--space-2xs); }
+.plot .xm { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-3xs); transform: translateX(-50%); font-size: var(--text-xs); color: var(--color-muted); transition: opacity var(--dur-micro) var(--ease-out); }
+.plot .xm.cur .id { color: var(--color-ink); font-weight: 600; }
+.plot .xm .io { display: flex; flex-direction: column; align-items: center; gap: var(--space-3xs); font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
+.plot .xm .io b { display: inline-flex; align-items: center; gap: var(--space-2xs); font-weight: 500; white-space: nowrap; }
+.plot .xm .io .key { width: 8px; }
 /* one band per month: point at it, tap it or tab to it */
 .plot .pb { cursor: default; border-radius: var(--radius-small); }
 .plot .pb:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .plot .pb .cx { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--color-on-quiet); display: none; }
 .plot .pb .ph { position: absolute; width: 12px; height: 12px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--color-on); box-shadow: 0 0 0 3px var(--color-surface); display: none; }
 .plot .pb:hover .cx, .plot .pb:focus .cx, .plot .pb:hover .ph, .plot .pb:focus .ph { display: block; }
-.plot .pb .tip { top: calc(100% + 30px); transform: none; max-width: none; }
+.plot .pb .tip { top: 0; left: calc(var(--tx) + var(--space-md)); right: auto; transform: none; }
+.plot .pb.late .tip { left: auto; right: calc(100% - var(--tx) + var(--space-md)); }
 .plot .pb:hover .tip, .plot .pb:focus .tip { display: block; }
-.plot:has(.pb:hover) .vl, .plot:has(.pb:focus) .vl { opacity: 0.35; }
+.plot:has(.pb:hover) .pv, .plot:has(.pb:focus) .pv, .plot:has(.pb:hover) .xm, .plot:has(.pb:focus) .xm { opacity: 0.35; }
+/* narrow: short figures, no onboarded and offboarded under the months, and the card opens under the plot across its width */
+@container (max-width: 680px) {
+  .plot .ylabels { bottom: calc(22px + var(--space-2xs)); }
+  .plot .xlabels { height: 22px; }
+  .plot .xm .io { display: none; }
+  .plot .pv .full { display: none; }
+  .plot .pv .short { display: inline; }
+  .plot .pb .tip, .plot .pb.late .tip { top: calc(100% + 30px); left: var(--tl); right: auto; width: var(--tw); max-width: none; }
+}
 .pulse-note { font-size: var(--text-sm); color: var(--color-ink-2); margin-top: var(--space-xs); font-variant-numeric: tabular-nums; }
 
 /* where this month's change happened: offboarded to the left, onboarded to the right, one scale */
