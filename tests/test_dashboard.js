@@ -11,12 +11,14 @@ const FILE = process.env.DASHBOARD || path.join(__dirname, '..', 'samples', 'dis
 const HTML = fs.readFileSync(FILE, 'utf8');
 const FORBIDDEN = /\b(gap|gaps|risk|risks|risky|weak|weakness|exposed|exposure|needs?|to-onboard|missing|uncovered|poor|fail(ed|ing|s)?|lagging|behind|worst|best)\b/i;
 
-function open(hash = '#/', noStreams = false, setup = null) {
+function open(hash = '#/', noStreams = false, setup = null, mode = 'detail') {
   const dom = new JSDOM(HTML, { runScripts: 'dangerously', url: 'file:///dashboard.html' + hash, pretendToBeVisual: true,
     beforeParse(w) { if (!noStreams) { w.DecompressionStream = globalThis.DecompressionStream; w.TextDecoder = globalThis.TextDecoder; } if (setup) setup(w); } });
   const w = dom.window;
   w.scrollTo = () => {};
   w.print = () => { w.__printed = true; };
+  // The dashboard opens in Summary; most tests read the Detail view, which has every table, filter and chart menu.
+  if (mode === 'detail') { const b = w.document.querySelector('button[data-act="mode"][data-val="detail"]'); if (b) click(b); }
   return { w, d: w.document, api: w.__dashboard };
 }
 function nav(ctx, hash) { ctx.w.location.hash = hash; ctx.api.render(); }
@@ -197,7 +199,7 @@ test('no sourcetypes on L1; sourcetype table and detections view on L3', () => {
   }
 });
 
-test('wording: no grading or gap language, no percentages on L1, no red', () => {
+test('wording: no grading or gap language, no red', () => {
   const ctx = open(), D = ctx.api.data;
   // Data values (use case names, sourcetypes, categories) come from the source systems and may
   // legitimately say "failed logons"; the rule covers the dashboard's own copy, so strip them first.
@@ -214,7 +216,6 @@ test('wording: no grading or gap language, no percentages on L1, no red', () => 
     const m = text.match(FORBIDDEN);
     assert.equal(m, null, `forbidden word "${m && m[0]}" on ${h}`);
     assert.ok(!/100\s*%|fully covered/i.test(text), `coverage claim on ${h}`);
-    if (h === '#/') assert.ok(!text.includes('%'), 'no percentages on the group page');
   }
   const css = HTML.match(/<style>[\s\S]*?<\/style>/)[0].replace(/\/\*[\s\S]*?\*\//g, '');  // rules only, not comments
   assert.ok(!/\bred\b|#f00\b|#ff0000|#d[0-9a-f]{1}2[0-9a-f]{3}\b|crimson|tomato/i.test(css), 'no red in the stylesheet');
@@ -236,21 +237,22 @@ test('interactions stay under 150 ms', () => {
   assert.ok(worst < 150, `worst interaction ${worst.toFixed(1)} ms`);
 });
 
-test('print button; theme button switches light and dark', () => {
+test('print button; theme picker: System (the computer setting), Light, Dark', () => {
   const ctx = open(), root = ctx.d.documentElement;
   assert.equal(root.getAttribute('data-theme'), 'light', 'light when the computer setting is unknown');
   assert.equal(ctx.d.querySelector('[data-act="dense"]'), null, 'the Compact button is gone');
-  let btn = ctx.d.querySelector('button.iconbtn[data-act="theme"]');
-  assert.equal(btn.getAttribute('aria-label'), 'Switch to dark theme');
-  assert.ok(btn.querySelector('svg'), 'an icon, not a text label');
-  click(btn);
+  const pick = v => ctx.d.querySelector(`button[data-act="theme"][data-val="${v}"]`);
+  assert.equal(pick('system').getAttribute('aria-pressed'), 'true', 'follows the computer by default');
+  assert.ok(pick('dark').querySelector('svg'), 'each choice has an icon');
+  click(pick('dark'));
   assert.equal(root.getAttribute('data-theme'), 'dark');
-  btn = ctx.d.querySelector('button.iconbtn[data-act="theme"]');
-  assert.equal(btn.getAttribute('aria-label'), 'Switch to light theme');
+  assert.equal(pick('dark').getAttribute('aria-pressed'), 'true');
   nav(ctx, `#/c/${ctx.api.data.companies[0].code}`);
   assert.equal(root.getAttribute('data-theme'), 'dark', 'the theme stays on other pages');
-  click(ctx.d.querySelector('button.iconbtn[data-act="theme"]'));
+  click(pick('light'));
   assert.equal(root.getAttribute('data-theme'), 'light');
+  click(pick('system'));
+  assert.equal(root.getAttribute('data-theme'), 'light', 'back to the computer setting');
   click(ctx.d.querySelector('[data-act="print"]'));
   assert.ok(ctx.w.__printed);
   assert.ok(/@media print/.test(HTML));
@@ -464,7 +466,7 @@ test('company overview: number boxes on top, as on the group page, without the C
     const prev = D.meta.hasOffboard ? dv.prev : dv.current - dv.new, net = dv.current - prev;
     assert.match(ctx.d.querySelector('[data-stat="active"] .kpi-foot').textContent, new RegExp(Math.abs(net).toLocaleString('en-US') + ' since the end of ' + D.meta.prevMonthName));
     const order = [...ctx.d.querySelectorAll('[data-panel]')].map(e => e.getAttribute('data-panel'));
-    assert.deepEqual(order.slice(0, 2), ['stats', 'onboarded'], 'boxes first, then the month panel');
+    assert.deepEqual(order.slice(0, 3), ['stats', 'facts', 'onboarded'], 'boxes and key facts first, then the month panel');
   }
 });
 
@@ -769,7 +771,7 @@ test('group page: number boxes on top, then the month chart, Companies, and the 
   assert.equal(box('companies'), D.companies.filter(c => c.devices.current > 0).length);
   if (D.meta.hasChannel) assert.equal(box('uf') + box('nonuf'), g.current);
   const order = [...ctx.d.querySelectorAll('[data-panel]')].map(e => e.getAttribute('data-panel'));
-  assert.deepEqual(order, ['stats', 'onboarded', 'companies', 'charts'], 'section order');
+  assert.deepEqual(order, ['stats', 'facts', 'onboarded', 'companies', 'charts'], 'section order');
   assert.equal(ctx.d.querySelector('[data-kpi]'), null, 'no Active devices card');
 });
 
@@ -850,4 +852,20 @@ test('group month panel: tabs switch between active per month and onboarded per 
   assert.equal(panel().querySelectorAll('.mon .colx .nx').length, ob.off.slice(0, cur + 1).filter(Boolean).length, 'offboarded hang below the line');
   click(panel().querySelector('[data-act="mtab"][data-val="active"]'));
   assert.match(panel().querySelector('.chart-title').textContent, /^Active devices per month/);
+});
+
+test('Summary (the default) shows the figures to present; Detail adds every table, filter and chart menu', () => {
+  const ctx = open('#/', false, null, 'summary'), d = ctx.d, g = ctx.api.data.group.devices;
+  assert.equal(d.querySelector('button[data-act="mode"][data-val="summary"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(num(d.querySelector('[data-stat="active"] .stat-num').textContent), g.current);
+  assert.ok(d.querySelector('[data-panel="onboarded"]'), 'the month chart is in Summary');
+  assert.ok(d.querySelector('[data-panel="facts"] li'), 'key facts are listed');
+  assert.equal(d.querySelector('table[data-table="companies"]'), null, 'no company table in Summary');
+  const top = [...d.querySelectorAll('[data-panel="sum-companies"] .bar .val')].map(v => num(v.firstChild.textContent));
+  const want = ctx.api.data.companies.map(c => c.devices.current).filter(n => n > 0).sort((a, b) => b - a).slice(0, 10);
+  assert.deepEqual([...top], [...want], 'the largest companies, largest first');
+  click(d.querySelector('[data-panel="sum-companies"] button[data-act="mode"]'));
+  assert.ok(d.querySelector('table[data-table="companies"]'), 'Detail has the company table');
+  nav(ctx, `#/c/${ctx.api.data.companies[0].code}`);
+  assert.ok(d.querySelector('[data-panel="products"]') || !ctx.api.data.meta.hasProduct, 'the mode stays on other pages');
 });

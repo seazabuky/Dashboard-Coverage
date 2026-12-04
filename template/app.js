@@ -32,7 +32,8 @@ var DIMS = ['layer', 'type', 'company'];
 var LABEL = { layer: 'Category', type: 'Device type', company: 'Company' };
 var FILTERABLE = { layer: M.hasLayers, type: M.hasDeviceType, company: true };
 var S = {
-  f: {}, q: '', tq: '', gtab: 'category', ctab: 'category', det: 'cards', theme: 'light', themeSet: false,
+  f: {}, q: '', tq: '', gtab: 'category', ctab: 'category', det: 'cards', theme: 'light', themeMode: 'system',
+  mode: 'summary',  // 'summary': the figures to present; 'detail': every table, filter and chart menu
   af: { line: new Set(), type: new Set(), status: new Set(), chan: new Set() },
   cf: new Set(),  // categories selected on a company overview; they filter its device type chart
   sug: { open: false, idx: 0 },  // the suggestion panel under the search box
@@ -48,13 +49,13 @@ var S = {
 };
 DIMS.forEach(function (d) { S.f[d] = new Set(); });
 var app = document.getElementById('app');
-var lastRoute = '';
+var lastRoute = '', lastEnter = '', enterTimer = 0;
 // Theme: follows the computer's light or dark setting until the header button is used.
 function applyTheme() { document.documentElement.setAttribute('data-theme', S.theme); }
 var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 if (darkQuery) {
   S.theme = darkQuery.matches ? 'dark' : 'light';
-  var onScheme = function (e) { if (!S.themeSet) { S.theme = e.matches ? 'dark' : 'light'; applyTheme(); render(); } };
+  var onScheme = function (e) { if (S.themeMode === 'system') { S.theme = e.matches ? 'dark' : 'light'; applyTheme(); render(); } };
   if (darkQuery.addEventListener) darkQuery.addEventListener('change', onScheme); else if (darkQuery.addListener) darkQuery.addListener(onScheme);
 }
 applyTheme();
@@ -216,13 +217,14 @@ function statusView(dv, kind, pick, keep) {
     (blank > 0 ? ' +' + fmt(blank) + ' without a ' + (kind === 'type' ? 'device type' : 'category') + ' recorded.' : '');
   return head + body + '<div class="foot">' + esc(foot) + '</div>';
 }
-function barList(dim, list, clickable) {
+function pct(n, t) { if (!t) return '0%'; var v = n / t * 100; return (v > 0 && v < 1 ? '<1' : Math.round(v)) + '%'; }
+function barList(dim, list, clickable, total) {
   if (!list.length) return '<div class="empty">None recorded.</div>';
   var max = Math.max.apply(null, list.map(function (e) { return e[1]; }).concat([1]));
   return '<div class="chart"><div class="bars">' + list.map(function (e) {
     var on = !!(dim && S.f[dim] && S.f[dim].has(e[0]));
     var inner = '<span class="lbl" title="' + esc(e[0]) + '">' + esc(e[0]) + '</span><span class="track"><span class="fill" style="width:' +
-      (e[1] / max * 100).toFixed(1) + '%"></span></span><span class="val">' + fmt(e[1]) + '</span>';
+      (e[1] / max * 100).toFixed(1) + '%"></span></span><span class="val">' + fmt(e[1]) + (total ? '<small class="pc">' + pct(e[1], total) + '</small>' : '') + '</span>';
     return clickable ? '<button type="button" class="bar" data-act="toggle" data-dim="' + dim + '" data-val="' + esc(e[0]) + '" aria-pressed="' + on + '">' + inner + '</button>'
                      : '<div class="bar">' + inner + '</div>';
   }).join('') + '</div></div>';
@@ -347,16 +349,27 @@ function closeSug() {
   var p = document.getElementById('sug'); if (p) p.remove();
   var q = document.getElementById('q'); if (q) { q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); }
 }
-function header(crumbs, title, searchLabel, searchVal) {
-  var other = S.theme === 'dark' ? 'light' : 'dark';
-  return '<header class="top"><div><div class="crumbs">' + crumbs + '</div><h1>' + esc(title) + '</h1><div class="sub">Reporting period ' + esc(M.periodLabel) +
-    ', built ' + esc(M.built) + '</div></div><div class="tools">' +
+var MARK = '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="currentColor" opacity=".16"/><path d="M7 19.5v-4M11.5 19.5v-7M16 19.5v-10M20.5 19.5V8.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+var MONITOR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+// The side bar (title, pages, theme, print) and the bar over the page (where you are, the title, Summary or Detail, search).
+// nav: the company menu on company pages.
+function header(crumbs, title, searchLabel, searchVal, nav) {
+  var isGroup = route().page === 'group';
+  var themes = [['system', 'System', MONITOR], ['light', 'Light', SUN], ['dark', 'Dark', MOON]];
+  var side = '<aside class="side no-print"><div class="brand">' + MARK + '<span><b>Coverage</b><small>CSOC device and log coverage</small></span></div>' +
+    '<div class="period"><span>Reporting period</span><b>' + esc(M.periodLabel) + '</b><small>Built ' + esc(M.built) + '</small></div>' +
+    '<nav class="sidenav" aria-label="Pages"><a href="#/"' + (isGroup ? ' aria-current="page"' : '') + '>Group overview</a></nav>' + (nav || '') +
+    '<div class="side-foot"><span class="side-label" id="theme-label">Theme</span><span class="seg theme" role="group" aria-labelledby="theme-label">' + themes.map(function (t) {
+      return '<button type="button" data-act="theme" data-val="' + t[0] + '" aria-pressed="' + (S.themeMode === t[0]) + '" aria-label="' + t[1] + ' theme" title="' + t[1] + (t[0] === 'system' ? ', follows this computer' : '') + '">' + t[2] + '<span>' + t[1] + '</span></button>';
+    }).join('') + '</span><button type="button" class="btn" data-act="print">Print</button></div></aside>';
+  var modes = '<span class="seg mode" role="group" aria-label="How much to show">' + [['summary', 'Summary'], ['detail', 'Detail']].map(function (m) {
+    return '<button type="button" data-act="mode" data-val="' + m[0] + '" aria-pressed="' + (S.mode === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</span>';
+  return side + '<header class="top"><div class="ttl"><div class="crumbs">' + crumbs + '</div><h1>' + esc(title) + '</h1><div class="sub">Reporting period ' + esc(M.periodLabel) +
+    ', built ' + esc(M.built) + '</div></div><div class="tools">' + modes +
     '<label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
     '<input id="q" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sug" aria-expanded="' + S.sug.open + '"' +
     (S.sug.open && sugItems().length ? ' aria-activedescendant="sug-' + S.sug.idx + '"' : '') +
-    ' aria-label="' + esc(searchLabel) + '" placeholder="' + esc(searchLabel) + '" value="' + esc(searchVal) + '"><kbd>/</kbd>' + (S.sug.open ? suggestPanel() : '') + '</label>' +
-    '<button type="button" class="btn iconbtn" data-act="theme" data-val="' + other + '" aria-label="Switch to ' + other + ' theme" title="Switch to ' + other + ' theme">' + (other === 'dark' ? MOON : SUN) + '</button>' +
-    '<button type="button" class="btn" data-act="print">Print</button></div></header>';
+    ' aria-label="' + esc(searchLabel) + '" placeholder="' + esc(searchLabel) + '" value="' + esc(searchVal) + '"><kbd>/</kbd>' + (S.sug.open ? suggestPanel() : '') + '</label></div></header>';
 }
 
 // ---------------------------------------------------------- L1 group
@@ -446,26 +459,121 @@ function monthChart(dv, x, active) {
                                : 'Active devices counted in the month of their Onboarded date.') + (cur < 11 ? ' Later months are added as they are reported.' : '') +
     (dv.undated ? ' +' + fmt(dv.undated) + ' without an onboarded date.' : '') + '</div></section>';
 }
-// Group page and company overview: the numbers to read first, one small box each (no Companies box on a company page).
+// ---------------------------------------------------------- at a glance (group page and company overview)
+// A month-end line for the active total: one point per reported month, the last one marked.
+function spark(vals) {
+  var pts = vals.map(function (v, i) { return v == null ? null : [i, v]; }).filter(Boolean);
+  if (pts.length < 2) return '';
+  var lo = Math.min.apply(null, pts.map(function (p) { return p[1]; })), hi = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
+  var span = hi - lo || 1, n = pts.length - 1;
+  var xy = pts.map(function (p, k) { return [(k / n * 100).toFixed(2), (30 - (p[1] - lo) / span * 26).toFixed(2)]; });
+  var line = xy.map(function (p) { return p.join(','); }).join(' '), last = xy[xy.length - 1];
+  return '<span class="spark" aria-hidden="true"><svg viewBox="0 0 100 32" preserveAspectRatio="none"><polygon class="sa" points="0,32 ' + line + ' 100,32"/>' +
+    '<polyline class="sl2" pathLength="1" points="' + line + '"/></svg><i class="sdot" style="left:' + last[0] + '%;top:' + (last[1] / 32 * 100).toFixed(1) + '%"></i></span>';
+}
+// One small bar per month of the year (later months empty), the reporting month in full colour.
+function minibars(vals, cls) {
+  var cur = Number(M.period.split('-')[1]) - 1, max = Math.max.apply(null, vals.filter(function (v) { return v != null; }).concat([1]));
+  return '<span class="mini ' + cls + '" aria-hidden="true">' + vals.map(function (v, i) {
+    return '<i class="' + (i === cur ? 'cur' : '') + (v == null ? ' later' : '') + '" style="--h:' + (v == null ? 0 : Math.max(v / max, 0.04)).toFixed(3) + '"></i>';
+  }).join('') + '</span>';
+}
+function signed(n) { return (n >= 0 ? '+' : '−') + fmt(Math.abs(n)); }
+// Facts read off the same figures, one line each: what changed most, and where.
+function glanceFacts(dv, x, c) {
+  var cur = Number(M.period.split('-')[1]) - 1, out = [], mon = M.monthName, ob = dv.onboardedByMonth;
+  var item = function (k, v, m) { out.push('<li><span class="fk">' + k + '</span><b>' + v + '</b>' + (m ? '<span class="fm">' + m + '</span>' : '') + '</li>'); };
+  if (x && x.months[cur]) {
+    var nets = x.months.map(function (t) { return t ? t.on - t.off : null; }), net = nets[cur];
+    var rep = nets.filter(function (v) { return v != null; }), best = Math.max.apply(null, rep);
+    var prevNet = cur > 0 ? nets[cur - 1] : null;
+    item('Net change in ' + esc(mon), signed(net), rep.length > 1 && net === best ? 'The largest month so far this year' : prevNet != null ? esc(M.prevMonthName) + ' was ' + signed(prevNet) : '');
+  } else if (ob && ob.months[cur] != null) {
+    var obs = ob.months.filter(function (v) { return v != null; });
+    item('Onboarded in ' + esc(mon), fmt(ob.months[cur]), obs.length > 1 && ob.months[cur] === Math.max.apply(null, obs) ? 'The most so far this year' : '');
+  }
+  if (!c) {
+    var withNew = D.companies.filter(function (k) { return k.devices.new > 0; }).sort(function (a, b) { return b.devices.new - a.devices.new; });
+    if (withNew.length) item('Most onboarded in ' + esc(mon), esc(withNew[0].label) + ', +' + fmt(withNew[0].devices.new), pl(withNew.length, 'company', 'companies') + ' onboarded devices this month');
+    var big = D.companies.slice().sort(function (a, b) { return b.devices.current - a.devices.current; })[0];
+    if (big && big.devices.current) item('Largest footprint', esc(big.label) + ', ' + fmt(big.devices.current), pct(big.devices.current, dv.current) + ' of the active devices');
+    if (M.hasLayers) {
+      var full = D.companies.filter(function (k) { return k.layers.length === M.layers.length; }).length;
+      item('Every category deployed', fmt(full) + ' of ' + fmt(D.companies.length), 'companies with all ' + M.layers.length + ' device categories');
+    }
+  } else {
+    var cats = entries(dv.byCategory);
+    if (cats.length) item('Largest category', esc(cats[0][0]) + ', ' + fmt(cats[0][1]), pct(cats[0][1], dv.current) + ' of this company’s active devices');
+    var nc = entries(dv.newByCategory || {}).filter(function (e) { return e[1] > 0; });
+    if (nc.length) item('Most onboarded in ' + esc(mon), esc(nc[0][0]) + ', +' + fmt(nc[0][1]), pl(nc.length, 'category', 'categories') + ' onboarded devices this month');
+    if (M.hasLayers) {
+      var miss = M.layers.filter(function (l) { return !c.m.layer.has(l); });
+      item('Categories deployed', fmt(c.layers.length) + ' of ' + fmt(M.layers.length), miss.length ? 'None recorded: ' + esc(miss.slice(0, 3).join(', ')) + (miss.length > 3 ? ' and ' + (miss.length - 3) + ' more' : '') : 'Every category in the group');
+    }
+  }
+  return out.length ? '<section class="card facts-card" data-panel="facts"><h2 class="card-title">Key facts</h2><ul class="facts-list">' + out.join('') + '</ul></section>' : '';
+}
+// The numbers to read first: the active total with its month-end line, the month's onboarded and offboarded with a bar
+// per month, UF against Non-UF, then how the month was reached and the key facts.
 function statStrip(dv, x, company) {
-  var ch = dv.byChannel, prev = x ? x.prevEnd : dv.prev, net = prev == null ? null : dv.current - prev;
+  var ch = dv.byChannel, prev = x ? x.prevEnd : dv.prev, net = prev == null ? null : dv.current - prev, ob = dv.onboardedByMonth;
+  var cur = Number(M.period.split('-')[1]) - 1, pm = cur > 0 ? MONTHS[cur - 1].slice(0, 3) : '';
   var withDev = D.companies.filter(function (c) { return c.devices.current > 0; }).length;
-  var share = function () { return 'Of ' + fmt(dv.current) + ' active devices'; };
-  var box = function (id, label, n, foot, key, added) {
-    return '<section class="panel stat" data-stat="' + id + '"><div class="kpi-label">' + (key ? '<i class="key ' + key + '"></i>' : '') + esc(label) + '</div>' +
-      '<div class="stat-num">' + fmt(n) + '</div>' + (added != null ? '<div class="stat-add">+' + fmt(added) + ' added in ' + esc(M.monthName) + '</div>' : '') +
-      (foot ? '<div class="kpi-foot">' + foot + '</div>' : '') + '</section>';
+  var nch = dv.newByChannel || (x && x.newByChannel);
+  var chip = function (n) { return '<span class="chipd ' + (n > 0 ? 'pos' : n < 0 ? 'neg' : 'flat') + '">' + signed(n) + '</span>'; };
+  var rel = function (n, base) { return base ? '<span class="rel">' + (n >= 0 ? '+' : '−') + (Math.abs(n) / base * 100).toFixed(1) + '%</span>' : ''; };
+  var active = '<section class="card kcard k-active" data-stat="active"><div class="kpi-label">Active devices</div><div class="stat-num">' + fmt(dv.current) + '</div>' +
+    (net == null ? '' : '<div class="kpi-foot">' + chip(net) + ' since the end of ' + esc(M.prevMonthName) + rel(net, prev) + '</div>') +
+    (x ? spark(x.months.map(function (t) { return t ? t.end : null; })) + '<div class="axis" aria-hidden="true"><span>Jan</span><span>' + MONTHS[cur].slice(0, 3) + '</span></div>' : '') + '</section>';
+  var monthCard = function (id, label, n, vals, key) {
+    var before = cur > 0 && vals ? vals[cur - 1] : null;
+    return '<section class="card kcard" data-stat="' + id + '"><div class="kpi-label"><i class="key ' + key + '"></i>' + label + '</div><div class="stat-num">' + fmt(n) + '</div>' +
+      '<div class="kpi-foot">In ' + esc(M.monthName) + '</div>' + (before != null ? '<div class="kpi-prev">' + esc(M.prevMonthName) + ': ' + fmt(before) + '</div>' : '') + (vals ? minibars(vals, key) : '') + '</section>';
   };
-  var nch = dv.newByChannel || (x && x.newByChannel);  // devices added this month, by channel
-  return '<div class="stats" data-panel="stats">' +
-    box('active', 'Active devices', dv.current, net == null ? '' : (net >= 0 ? '+' : '\u2212') + fmt(Math.abs(net)) + ' since the end of ' + esc(M.prevMonthName)) +
-    box('on', 'Onboarded', dv.new, 'In ' + esc(M.monthName), 'on') +
-    (x ? box('off', 'Offboarded', x.offboarded, 'In ' + esc(M.monthName), 'off') : '') +
-    (ch ? box('uf', 'UF', ch.uf, share(ch.uf), '', nch ? nch.uf : null) + box('nonuf', 'Non-UF', ch.nonUf, share(ch.nonUf), '', nch ? nch.nonUf : null) : '') +
-    (company ? '' : box('companies', 'Companies', withDev, 'With active devices, of ' + fmt(D.companies.length))) + '</div>';
+  var split = '';
+  if (ch) {
+    var t = ch.uf + ch.nonUf;
+    var half = function (id, label, n, added) {
+      return '<div class="half" data-stat="' + id + '"><div class="kpi-label"><i class="key ' + id + '"></i>' + label + '</div><div class="stat-num">' + fmt(n) + '</div>' +
+        '<div class="kpi-foot">' + pct(n, t) + ' of active</div>' + (added != null ? '<div class="stat-add">+' + fmt(added) + ' in ' + esc(M.monthName) + '</div>' : '') + '</div>';
+    };
+    split = '<section class="card kcard k-split"><div class="halves">' + half('uf', 'UF', ch.uf, nch ? nch.uf : null) + half('nonuf', 'Non-UF', ch.nonUf, nch ? nch.nonUf : null) + '</div>' + channelSplit(ch) + '</section>';
+  }
+  var last = company ? '' : '<section class="card kcard" data-stat="companies"><div class="kpi-label">Companies</div><div class="stat-num">' + fmt(withDev) + '</div>' +
+    '<div class="kpi-foot">With active devices, of ' + fmt(D.companies.length) + '</div><span class="meter" aria-hidden="true"><i style="width:' + (withDev / Math.max(D.companies.length, 1) * 100).toFixed(1) + '%"></i></span></section>';
+  return '<div class="glance" data-panel="stats"><div class="kpis">' + active +
+    monthCard('on', 'Onboarded', dv.new, ob ? ob.months : null, 'on') +
+    (x ? monthCard('off', 'Offboarded', x.offboarded, ob.off, 'off') : '') + split + last + '</div>' +
+    '<section class="card eq-card"><h2 class="card-title">How ' + esc(M.monthName) + ' was reached</h2>' + monthEquation(dv) + '</section>' +
+    glanceFacts(dv, x, company) + '</div>';
+}
+// This month's change as one line: last month's end, plus onboarded, minus offboarded, equals this month's end
+// (the month panel's figures for the reporting month, which the build checks add up). The two changes get bars on one scale.
+function monthEquation(dv) {
+  var ob = dv.onboardedByMonth, cur = Number(M.period.split('-')[1]) - 1;
+  var on = OFF ? ob.months[cur] : dv.new, off = OFF ? ob.off[cur] : 0, prev = dv.current - on + off, max = Math.max(on, off, 1);
+  var bar = function (n, cls) { return '<span class="tb"><span class="' + cls + '" style="width:' + (n ? Math.max(n / max * 100, 4) : 0).toFixed(1) + '%"></span></span>'; };
+  var term = function (cls, label, n, extra) { return '<span class="t ' + cls + '"><span class="tl">' + label + '</span><b class="tv">' + n + '</b>' + (extra || '') + '</span>'; };
+  return '<div class="eq" data-viz="month-change" role="img" aria-label="End of ' + esc(M.prevMonthName) + ' ' + fmt(prev) + ', plus ' + fmt(on) + ' onboarded' +
+    (OFF ? ', minus ' + fmt(off) + ' offboarded' : '') + ', equals ' + fmt(dv.current) + ' at the end of ' + esc(M.monthName) + '">' +
+    term('start', 'End of ' + esc(M.prevMonthName), fmt(prev)) + '<span class="op" aria-hidden="true">+</span>' +
+    term('on', 'Onboarded', fmt(on), bar(on, 'f-on')) +
+    (OFF ? '<span class="op" aria-hidden="true">\u2212</span>' + term('off', 'Offboarded', fmt(off), bar(off, 'f-off')) : '') +
+    '<span class="op" aria-hidden="true">=</span>' + term('end', 'End of ' + esc(M.monthName), fmt(dv.current)) + '</div>';
+}
+// UF against Non-UF as one bar across the active devices (the counts are in the boxes above it).
+function channelSplit(ch) {
+  var t = ch.uf + ch.nonUf;
+  return '<div class="chsplit" data-viz="channel" role="img" aria-label="UF ' + fmt(ch.uf) + ' and Non-UF ' + fmt(ch.nonUf) + ' of ' + fmt(t) + ' active devices">' +
+    '<span class="sl">UF and Non-UF, across the active devices</span><span class="sbar"><span class="suf" style="width:' + (t ? ch.uf / t * 100 : 0).toFixed(1) + '%"></span></span></div>';
+}
+// A figure with a short bar on a shared scale (the bar is decoration for the eye; the figure carries the value).
+function dbar(n, max) {
+  return '<span class="dbar"><span class="dv">' + fmt(n) + '</span><span class="dt" aria-hidden="true"><span style="width:' + (max ? n / max * 100 : 0).toFixed(1) + '%"></span></span></span>';
 }
 function renderGroup() {
   var g = D.group, dv = g.devices, list = filtered();
+  var maxDev = Math.max.apply(null, D.companies.map(function (c) { return c.devices.current; }).concat([1]));
   var gx = dx(null);
   // The month panel (bars or the month-end line); the number boxes above carry the totals.
   var ledger = groupMonthPanel(dv, gx);
@@ -485,7 +593,7 @@ function renderGroup() {
     }).join('') + '</div></div>';
   }
   var head = (t === 'category' || t === 'type') && dv.statusByMonth ? viewPick('gview', t, 'active') : '<h2 class="chart-title">' + esc(title) + '</h2>';
-  var charts = '<section class="panel" data-panel="charts">' + tabs(groupTabs(), t, 'gtab') + (gv ? statusView(dv, t, 'gview') :
+  var charts = '<section class="card" data-panel="charts">' + tabs(groupTabs(), t, 'gtab') + (gv ? statusView(dv, t, 'gview') :
     '<div class="chart-head">' + head + '<span class="muted" style="font-size:13px">' + esc(note) + '</span></div>' + chart +
     (foot ? '<div class="foot">' + esc(foot) + '</div>' : '')) + '</section>';
 
@@ -493,18 +601,27 @@ function renderGroup() {
   var cols = [{ key: 'code', label: 'Company', render: function (c) {
       var link = '<a class="code" href="#/c/' + c.code + '">' + esc(c.label) + '</a>';
       return c.name ? '<span class="acct"><span class="init" aria-hidden="true">' + esc(c.name.charAt(0).toUpperCase()) + '</span>' + link + '</span>' : link; } },
-    { key: 'devices', label: 'Active devices', render: function (c) { return fmt(c.devices.current); } },
+    { key: 'devices', label: 'Active devices', render: function (c) { return dbar(c.devices.current, maxDev); } },
     { key: 'newDev', label: 'Onboarded (' + M.monthName.slice(0, 3) + ')', render: function (c) { return newCell(c.devices.new); } },
     { key: 'sources', label: 'Log source types', render: function (c) { return fmt(c.sources.length); } }];
   if (M.hasLayers) cols.push({ key: 'lines', label: 'Categories', render: function (c) { return c.layers.length + ' of ' + M.layers.length; } });
   cols.forEach(function (c) { c.sortVal = CKEY[c.key]; });
-  var companies = '<section class="panel" data-panel="companies"><div class="list-head"><h2>Companies</h2><span class="muted" style="font-size:13px" data-shown="' + list.length + '">Showing ' + list.length + ' of ' + D.companies.length +
+  var companies = '<section class="card" data-panel="companies"><div class="list-head"><h2>Companies</h2><span class="muted" style="font-size:13px" data-shown="' + list.length + '">Showing ' + list.length + ' of ' + D.companies.length +
     '. Select a company to open it.</span></div>' + chipsBar() +
-    table('companies', cols, list, { maxH: '520px', empty: 'No companies match these filters.', rowAttrs: function (c) { return ' class="link" data-act="open" data-code="' + c.code + '"'; } }) +
+    table('companies', cols, list, { maxH: 'none', empty: 'No companies match these filters.', rowAttrs: function (c) { return ' class="link" data-act="open" data-code="' + c.code + '"'; } }) +
     '</section>';
-  return header('Group overview', 'Security coverage across the group', M.anonymised === false ? 'Search company' : 'Search company code', S.q) +
-    statStrip(dv, gx) + '<div class="layout grp solo">' + ledger + '</div>' +
-    '<div class="layout grp solo">' + companies + '</div><div class="layout grp solo">' + charts + '</div>';
+  var top = header('Group overview', 'Security coverage across the group', M.anonymised === false ? 'Search company' : 'Search company code', S.q) + statStrip(dv, gx);
+  if (S.mode === 'summary') {
+    // Summary: the month chart and two ranked lists, no tables, filters or chart menus.
+    var ranked = D.companies.filter(function (c) { return c.devices.current > 0; }).sort(function (a, b) { return b.devices.current - a.devices.current || (a.label < b.label ? -1 : 1); });
+    var cats = M.hasLayers ? '<section class="card" data-panel="sum-cats"><div class="chart-head"><h2 class="chart-title">Active devices by category</h2><span class="muted">' + pl(Object.keys(dv.byCategory).length, 'category', 'categories') + '</span></div>' +
+      barList(null, entries(dv.byCategory), false, dv.current) + '</section>' : '';
+    var cos = '<section class="card" data-panel="sum-companies"><div class="chart-head"><h2 class="chart-title">Largest companies</h2><span class="muted">' + Math.min(10, ranked.length) + ' of ' + fmt(D.companies.length) + ', by active devices</span></div>' +
+      barList(null, ranked.slice(0, 10).map(function (c) { return [c.label, c.devices.current]; }), false, dv.current) +
+      '<p class="foot"><button type="button" class="linkbtn" data-act="mode" data-val="detail">Every company, with filters, in Detail</button></p></section>';
+    return top + '<div class="band">' + (gx ? activeMonthChart(dv, gx) : monthChart(dv, gx)) + '</div><div class="band duo">' + cats + cos + '</div>';
+  }
+  return top + '<div class="band">' + ledger + '</div><div class="band duo wide-left">' + companies + charts + '</div>';
 }
 
 // ---------------------------------------------------------- L2 / L3 company
@@ -513,7 +630,7 @@ function companyHeader(c, page) {
   var crumbs = '<a href="#/">Group overview</a> / ' + (page === 'overview' ? esc(c.label) : '<a href="#/c/' + c.code + '">' + esc(c.label) + '</a> / ' + esc(names[page]));
   var isL3 = page !== 'overview';
   // Every company page searches its own content (S.tq); company names are searched on the group page.
-  var h = header(crumbs, c.label + ' ' + names[page], page === 'assets' ? 'Search assets' : isL3 ? 'Search this table' : 'Search charts and products', S.tq);
+  var h = '<div class="side-co"><span class="side-label">Company</span><b class="co-name">' + esc(c.label) + '</b>';
   var list = filtered(), i = list.indexOf(c);
   var set = i >= 0 ? list : D.companies, j = set.indexOf(c);
   var prev = set[(j - 1 + set.length) % set.length], next = set[(j + 1) % set.length];
@@ -524,9 +641,9 @@ function companyHeader(c, page) {
   var links = [['overview', 'Overview', '']];
   // Sources is hidden from the menu for now; its page still opens at #/c/<code>/sources.
   var tech = [['assets', 'Assets']];
-  h += '<nav class="subnav" aria-label="Company pages"><a href="#/c/' + c.code + '"' + (page === 'overview' ? ' aria-current="page"' : '') + '>Overview</a><span class="sep" title="Assets holds the technical detail for this company">Technical detail:</span>' +
-    tech.map(function (t) { return '<a href="#/c/' + c.code + '/' + t[0] + '"' + (page === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</nav>';
-  return h;
+  h += '<nav class="subnav" aria-label="Company pages"><a href="#/c/' + c.code + '"' + (page === 'overview' ? ' aria-current="page"' : '') + '>Overview</a><span class="sep" title="Assets holds the technical detail for this company">Technical detail</span>' +
+    tech.map(function (t) { return '<a href="#/c/' + c.code + '/' + t[0] + '"' + (page === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</nav></div>';
+  return header(crumbs, c.label + ' ' + names[page], page === 'assets' ? 'Search assets' : isL3 ? 'Search this table' : 'Search charts and products', S.tq, h);
 }
 // Products and the log sources (sourcetypes) each one sends, for one company. Each source carries its
 // products as s.p, from the product_name column of Splunk Inventory Main ([] = none recorded).
@@ -549,9 +666,9 @@ function productPanel(c) {
   var cols = [{ key: 'product', label: 'Product', sortVal: function (r) { return r.product || '\uffff'; }, render: function (r) { return r.product ? '<b>' + esc(r.product) + '</b>' : '<span class="muted">No product recorded</span>'; } },
     { key: 'st', label: 'Sourcetype', sortVal: function (r) { return r.st.join(' '); }, render: function (r) {
       return '<span class="tags">' + r.st.map(function (x) { return '<span class="tag mono">' + esc(x) + '</span>'; }).join('') + '</span>'; } }];
-  return '<section class="panel" data-panel="products"><div class="list-head"><h2>Products and log sources</h2><span class="head-note"><span class="muted">' +
+  return '<section class="card" data-panel="products"><div class="list-head"><h2>Products and log sources</h2><span class="head-note"><span class="muted">' +
     (S.tq ? shownNote : pl(named, 'product', 'products') + ', ' + pl(nSt, 'log source type', 'log source types')) + '</span></span></div>' +
-    table('products', cols, rows, { maxH: '420px', empty: S.tq ? 'Nothing matches "' + esc(S.tq) + '".' : 'None recorded.' }) +
+    table('products', cols, rows, { maxH: 'none', empty: S.tq ? 'Nothing matches "' + esc(S.tq) + '".' : 'None recorded.' }) +
     '<p class="foot">From the product_name and Sourcetype columns in Splunk Inventory Main.</p></section>';
 }
 // Devices by type for one company, limited to the categories selected in its Categories panel
@@ -577,11 +694,12 @@ function renderCompany(c) {
   // Left column: categories (selecting one filters the device type chart). UF and Non-UF are in the number boxes at the top.
   var left = '';
   if (M.hasLayers) {
-    left += '<section class="panel" data-panel="categories"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Categories</h2><b>' + c.layers.length + ' of ' + L + ' deployed</b></div>' +
+    var catMax = Math.max.apply(null, Object.keys(dv.byCategory).map(function (k) { return dv.byCategory[k]; }).concat([1]));
+    left += '<section class="card" data-panel="categories"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Categories</h2><b>' + c.layers.length + ' of ' + L + ' deployed</b></div>' +
       (canFilter && c.layers.length ? '<p class="hint" style="margin-bottom:0">Select a deployed category to filter the device type chart.</p>' : '') + '<div style="margin-top:8px">' +
       M.layers.map(function (l) {
         var on = c.m.layer.has(l);
-        var inner = '<span style="display:flex;align-items:center"><span class="dot' + (on ? '' : ' off') + '"></span>' + esc(l) + '</span><span class="' + (on ? '' : 'muted') + '">' + (on ? 'Deployed' : 'None recorded') + '</span>';
+        var inner = '<span style="display:flex;align-items:center"><span class="dot' + (on ? '' : ' off') + '"></span>' + esc(l) + '</span>' + (on ? dbar(dv.byCategory[l] || 0, catMax) : '<span class="muted">None recorded</span>');
         return on && canFilter ? '<button type="button" class="line-row linebtn" data-act="cfilter" data-val="' + esc(l) + '" aria-pressed="' + S.cf.has(l) + '">' + inner + '</button>'
                                : '<div class="line-row">' + inner + '</div>';
       }).join('') + '</div><p class="small">"None recorded" means no active device with this category appears in log_source_master for ' + esc(c.label) + '.</p></section>';
@@ -628,10 +746,18 @@ function renderCompany(c) {
   var body = menu && S.cview[t] === 'status' ? statusView(dv, t, 'cview', S.tq ? tq : null) :
     '<div class="chart-head">' + (menu ? viewPick('cview', t, 'active') : '<h2 class="chart-title">' + esc(title) + '</h2>') + '<span class="muted" style="font-size:13px">' + esc(note) + '</span></div>' +
     chips + chart + (foot ? '<div class="foot">' + esc(foot) + '</div>' : '');
-  var charts = '<section class="panel" data-panel="charts">' + tabs(tl, t, 'ctab') + body + added + '</section>';
-  return companyHeader(c, 'overview') + statStrip(dv, cx, c) + '<div class="layout grp solo">' + ledger + '</div>' +
-    (left ? '<div class="layout grp"><div class="stack">' + left + '</div><div class="stack">' + charts + productPanel(c) + '</div></div>'
-          : '<div class="layout grp solo"><div class="stack">' + charts + productPanel(c) + '</div></div>');
+  var charts = '<section class="card" data-panel="charts">' + tabs(tl, t, 'ctab') + body + added + '</section>';
+  var top = companyHeader(c, 'overview') + statStrip(dv, cx, c);
+  if (S.mode === 'summary') {
+    var sc = '<section class="card" data-panel="sum-cats"><div class="chart-head"><h2 class="chart-title">Active devices by category</h2><span class="muted">' + fmt(dv.current) + ' devices</span></div>' +
+      barList(null, entries(dv.byCategory), false, dv.current) + '</section>';
+    var st = M.hasDeviceType ? '<section class="card" data-panel="sum-types"><div class="chart-head"><h2 class="chart-title">Active devices by device type</h2><span class="muted">' + pl(Object.keys(dv.byType || {}).length, 'device type', 'device types') + '</span></div>' +
+      barList(null, entries(dv.byType).slice(0, 12), false, dv.current) + (Object.keys(dv.byType || {}).length > 12 ? '<p class="foot">The 12 largest. Every device type is in Detail.</p>' : '') + '</section>' : '';
+    return top + '<div class="band">' + (cx ? activeMonthChart(dv, cx) : monthChart(dv, cx)) + '</div><div class="band' + (st ? ' duo' : '') + '">' + sc + st + '</div>';
+  }
+  return top + '<div class="band">' + ledger + '</div>' +
+    (left ? '<div class="band duo narrow-left"><div class="stack">' + left + '</div><div class="stack">' + charts + productPanel(c) + '</div></div>'
+          : '<div class="band"><div class="stack">' + charts + productPanel(c) + '</div></div>');
 }
 function tq(rowText) { return !S.tq || rowText.toLowerCase().indexOf(S.tq.toLowerCase()) >= 0; }
 // ---------------------------------------------------------- asset list (unpacked in the browser)
@@ -847,6 +973,8 @@ function render() {
   document.title = (c ? c.label + ' ' : '') + 'Security coverage, ' + M.periodLabel;
   if (hadQ) { var q = document.getElementById('q'); q.focus(); try { q.setSelectionRange(caret, caret); } catch (e) {} }
   if (key !== lastRoute) { window.scrollTo(0, 0); lastRoute = key; }
+  // The figures grow in once when a page or a mode opens (never on a filter or a sort); CSS skips it for reduced motion.
+  if (key + S.mode !== lastEnter) { lastEnter = key + S.mode; app.classList.add('enter'); clearTimeout(enterTimer); enterTimer = setTimeout(function () { app.classList.remove('enter'); }, 1400); }
 }
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 app.addEventListener('click', function (e) {
@@ -871,7 +999,8 @@ app.addEventListener('click', function (e) {
   else if (a === 'sug') { var it = sugItems()[Number(el.getAttribute('data-i'))]; if (it) applySug(it); return; }
   else if (a === 'cfilter') { if (S.cf.has(v)) S.cf.delete(v); else S.cf.add(v); if (S.cf.size) { S.ctab = 'type'; S.cview.type = 'active'; } }
   else if (a === 'cclear') S.cf.clear();
-  else if (a === 'theme') { S.theme = v; S.themeSet = true; applyTheme(); }
+  else if (a === 'theme') { S.themeMode = v; S.theme = v === 'system' ? (darkQuery && darkQuery.matches ? 'dark' : 'light') : v; applyTheme(); }
+  else if (a === 'mode') { S.mode = v; }
   else if (a === 'print') { window.print(); return; }
   else if (a === 'sort') {
     var id = el.getAttribute('data-table'), k = el.getAttribute('data-key'), st = S.sort[id];
